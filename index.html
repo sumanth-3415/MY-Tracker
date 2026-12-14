@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f7f8f5" />
+    <title>Tracker</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <main class="page">
+      <header class="page-header">
+        <h1>Tracker</h1>
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle dark mode">Dark</button>
+      </header>
+
+      <section class="tracker" aria-label="Monthly task tracker">
+        <div class="month-heading">
+          <button class="month-button" id="previous-month" type="button" aria-label="Previous month">←</button>
+          <h2 id="month-title">December tracker</h2>
+          <button class="month-button" id="next-month" type="button" aria-label="Next month">→</button>
+          <button class="today-button" id="current-month" type="button">This month</button>
+        </div>
+
+        <div class="table-scroll" tabindex="0" aria-label="Monthly tracking table; scroll horizontally to see every date">
+          <table class="tracker-table">
+            <thead id="table-head"></thead>
+            <tbody id="table-body"></tbody>
+          </table>
+        </div>
+
+        <form class="add-task-form" id="add-task-form">
+          <label class="sr-only" for="task-input">Task name</label>
+          <span class="add-icon" aria-hidden="true">+</span>
+          <input id="task-input" name="task" type="text" maxlength="60" placeholder="Add a task, e.g. Water" autocomplete="off" required />
+          <button type="submit">Add task</button>
+        </form>
+
+        <p class="save-note" id="save-note" role="status">Your tasks and checkmarks are saved on this device.</p>
+      </section>
+    </main>
+
+    <div class="streak-toast" id="streak-toast" role="status" aria-live="polite" hidden>
+      <span class="streak-toast-badge" aria-hidden="true">★</span>
+      <div class="streak-toast-body">
+        <strong class="streak-toast-title" id="streak-toast-title"></strong>
+        <span class="streak-toast-message" id="streak-toast-message"></span>
+      </div>
+      <button class="streak-toast-close" id="streak-toast-close" type="button" aria-label="Dismiss notification">×</button>
+    </div>
+  </body>
+</html>
