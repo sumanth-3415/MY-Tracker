@@ -1,0 +1,47 @@
+{
+  "tasks": [
+    {
+      "id": "fac2b76e-0fc6-4e5b-b0e6-ccece73ebdfd",
+      "name": "Water",
+      "weeklyGoal": null
+    },
+    {
+      "id": "13ec66b8-6efe-482d-98c1-faaff73894ad",
+      "name": "Reading",
+      "weeklyGoal": null
+    }
+  ],
+  "archived": [],
+  "completed": {
+    "2026-12-06": {
+      "fac2b76e-0fc6-4e5b-b0e6-ccece73ebdfd": false,
+      "13ec66b8-6efe-482d-98c1-faaff73894ad": true
+    },
+    "2026-12-05": {
+      "13ec66b8-6efe-482d-98c1-faaff73894ad": true
+    },
+    "2026-12-08": {
+      "13ec66b8-6efe-482d-98c1-faaff73894ad": true
+    },
+    "2026-12-09": {
+      "13ec66b8-6efe-482d-98c1-faaff73894ad": false
+    },
+    "2026-12-10": {
+      "13ec66b8-6efe-482d-98c1-faaff73894ad": false
+    },
+    "2026-12-11": {
+      "13ec66b8-6efe-482d-98c1-faaff73894ad": false
+    },
+    "2026-12-12": {
+      "13ec66b8-6efe-482d-98c1-faaff73894ad": false
+    },
+    "2026-12-13": {
+      "13ec66b8-6efe-482d-98c1-faaff73894ad": false
+    },
+    "2026-12-14": {
+      "13ec66b8-6efe-482d-98c1-faaff73894ad": false,
+      "fac2b76e-0fc6-4e5b-b0e6-ccece73ebdfd": false
+    }
+  },
+  "notes": {}
+}

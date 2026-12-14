@@ -37,7 +37,15 @@
           <button type="submit">Add task</button>
         </form>
 
-        <p class="save-note" id="save-note" role="status">Your tasks and checkmarks are saved on this device.</p>
+        <div class="tracker-footer">
+          <p class="save-note" id="save-note" role="status">Your tasks and checkmarks are saved on this device.</p>
+          <div class="data-actions">
+            <button class="data-button primary" id="save-data" type="button">Save</button>
+            <button class="data-button" id="export-data" type="button">Export</button>
+            <button class="data-button" id="import-data" type="button">Import</button>
+            <input id="import-file" type="file" accept="application/json,.json" hidden />
+          </div>
+        </div>
       </section>
     </main>
 

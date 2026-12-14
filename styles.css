@@ -333,11 +333,53 @@ button {
   background: #5f7c50;
 }
 
+.tracker-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 12px 24px 20px;
+}
+
 .save-note {
   min-height: 16px;
-  margin: 12px 24px 20px;
+  margin: 0;
   color: #9aa095;
   font-size: 10px;
+}
+
+.data-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.data-button {
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid #e6eae3;
+  border-radius: 6px;
+  background: #fff;
+  color: #697164;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.data-button:hover {
+  border-color: #bdcdb4;
+  background: #f8faf6;
+}
+
+.data-button.primary {
+  border-color: #718e61;
+  background: #718e61;
+  color: #fff;
+}
+
+.data-button.primary:hover {
+  border-color: #5f7c50;
+  background: #5f7c50;
 }
 
 .save-note.error {
@@ -426,7 +468,7 @@ button {
     padding: 0 10px;
   }
 
-  .save-note {
+  .tracker-footer {
     margin: 11px 14px 17px;
   }
 
@@ -535,7 +577,8 @@ button {
 
 [data-theme="dark"] .month-button,
 [data-theme="dark"] .today-button,
-[data-theme="dark"] .theme-toggle {
+[data-theme="dark"] .theme-toggle,
+[data-theme="dark"] .data-button {
   border-color: #323a30;
   background: #252b23;
   color: #c7d0c2;
@@ -543,7 +586,8 @@ button {
 
 [data-theme="dark"] .month-button:hover,
 [data-theme="dark"] .today-button:hover,
-[data-theme="dark"] .theme-toggle:hover {
+[data-theme="dark"] .theme-toggle:hover,
+[data-theme="dark"] .data-button:hover {
   border-color: #53684a;
   background: #2c3329;
 }

@@ -1,0 +1,9 @@
+{
+  "tasks": [
+    {
+      "id": "default-water",
+      "name": "Water"
+    }
+  ],
+  "completed": {}
+}

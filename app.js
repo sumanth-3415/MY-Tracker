@@ -8,6 +8,7 @@ const monthTitle = document.querySelector("#month-title");
 const saveNote = document.querySelector("#save-note");
 const taskInput = document.querySelector("#task-input");
 const themeToggle = document.querySelector("#theme-toggle");
+const importFile = document.querySelector("#import-file");
 const streakToast = document.querySelector("#streak-toast");
 const streakToastTitle = document.querySelector("#streak-toast-title");
 const streakToastMessage = document.querySelector("#streak-toast-message");
@@ -348,5 +349,112 @@ themeToggle.addEventListener("click", () => {
   }
 });
 
+let dataFileHandle = null;
+
+async function writeToLinkedFile(payload) {
+  if (!dataFileHandle) return false;
+  const writable = await dataFileHandle.createWritable();
+  await writable.write(payload);
+  await writable.close();
+  return true;
+}
+
+document.querySelector("#save-data").addEventListener("click", async () => {
+  saveState();
+  const payload = JSON.stringify(state, null, 2);
+  const timeLabel = new Intl.DateTimeFormat(undefined, { timeStyle: "medium" }).format(new Date());
+
+  try {
+    if (await writeToLinkedFile(payload)) {
+      saveNote.textContent = `All data saved to local storage & file (${timeLabel}).`;
+      saveNote.classList.remove("error");
+      return;
+    }
+  } catch (error) {
+    console.error("Could not write to linked file.", error);
+    dataFileHandle = null;
+  }
+
+  saveNote.textContent = `All data saved on this device (${timeLabel}).`;
+  saveNote.classList.remove("error");
+});
+
+document.querySelector("#export-data").addEventListener("click", async () => {
+  const payload = JSON.stringify(state, null, 2);
+
+  if (typeof window.showSaveFilePicker === "function") {
+    try {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: "tracker-data.json",
+        types: [{ description: "JSON File", accept: { "application/json": [".json"] } }],
+      });
+      dataFileHandle = handle;
+      await writeToLinkedFile(payload);
+      saveNote.textContent = "Exported & linked tracker-data.json. Future Save clicks will update it.";
+      saveNote.classList.remove("error");
+      return;
+    } catch (error) {
+      if (error && error.name === "AbortError") return;
+    }
+  }
+
+  const blob = new Blob([payload], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "tracker-data.json";
+  link.click();
+  URL.revokeObjectURL(url);
+  saveNote.textContent = "Exported tracker-data.json.";
+  saveNote.classList.remove("error");
+});
+
+document.querySelector("#import-data").addEventListener("click", () => {
+  importFile.click();
+});
+
+importFile.addEventListener("change", async () => {
+  const file = importFile.files && importFile.files[0];
+  importFile.value = "";
+  if (!file) return;
+
+  try {
+    const parsed = JSON.parse(await file.text());
+    if (!parsed || !Array.isArray(parsed.tasks) || !parsed.completed || typeof parsed.completed !== "object") {
+      throw new Error("Invalid backup format");
+    }
+    state.tasks = parsed.tasks.filter(
+      (task) => task && typeof task.id === "string" && typeof task.name === "string",
+    );
+    state.completed = parsed.completed;
+    saveState();
+    render();
+    saveNote.textContent = "Imported tracker data.";
+  } catch (error) {
+    console.error("Failed to import tracker data.", error);
+    saveNote.textContent = "Could not import file. Make sure it is a valid tracker JSON file.";
+    saveNote.classList.add("error");
+  }
+});
+
+async function seedFromProjectDataIfEmpty() {
+  try {
+    if (localStorage.getItem(STORAGE_KEY)) return;
+    const response = await fetch("./data/tracker-data.json");
+    if (!response.ok) return;
+    const parsed = await response.json();
+    if (!parsed || !Array.isArray(parsed.tasks) || !parsed.completed || typeof parsed.completed !== "object") return;
+    state.tasks = parsed.tasks.filter(
+      (task) => task && typeof task.id === "string" && typeof task.name === "string",
+    );
+    state.completed = parsed.completed;
+    saveState();
+    render();
+  } catch {
+    // Ignore if local seed file cannot be fetched
+  }
+}
+
 initTheme();
 render();
+seedFromProjectDataIfEmpty();
