@@ -2,12 +2,17 @@ const STORAGE_KEY = "week-by-week-tracker-v1";
 const THEME_KEY = "tracker-theme-v1";
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
+const tableScroll = document.querySelector(".table-scroll");
 const tableHead = document.querySelector("#table-head");
 const tableBody = document.querySelector("#table-body");
 const monthTitle = document.querySelector("#month-title");
 const saveNote = document.querySelector("#save-note");
 const taskInput = document.querySelector("#task-input");
 const themeToggle = document.querySelector("#theme-toggle");
+const welcomeScreen = document.querySelector("#welcome-screen");
+const trackerApp = document.querySelector("#tracker-app");
+const openTrackerBtn = document.querySelector("#open-tracker");
+const backHomeBtn = document.querySelector("#back-home");
 const importFile = document.querySelector("#import-file");
 const streakToast = document.querySelector("#streak-toast");
 const streakToastTitle = document.querySelector("#streak-toast-title");
@@ -311,9 +316,26 @@ document.querySelector("#next-month").addEventListener("click", () => {
   render();
 });
 
+function scrollToToday(smooth = true) {
+  const todayHeader = tableHead.querySelector(".today-column");
+  if (!todayHeader) return;
+
+  const taskCol = tableHead.querySelector(".task-column");
+  const taskColWidth = taskCol ? taskCol.offsetWidth : 0;
+  const visibleWidth = tableScroll.clientWidth - taskColWidth;
+  if (visibleWidth <= 0) return;
+
+  const targetLeft = todayHeader.offsetLeft - taskColWidth - (visibleWidth - todayHeader.offsetWidth) / 2;
+  tableScroll.scrollTo({
+    left: Math.max(0, targetLeft),
+    behavior: smooth ? "smooth" : "auto",
+  });
+}
+
 document.querySelector("#current-month").addEventListener("click", () => {
   monthOffset = 0;
   render();
+  scrollToToday(true);
 });
 
 function applyTheme(theme) {
@@ -454,6 +476,18 @@ async function seedFromProjectDataIfEmpty() {
     // Ignore if local seed file cannot be fetched
   }
 }
+
+openTrackerBtn.addEventListener("click", () => {
+  welcomeScreen.hidden = true;
+  trackerApp.hidden = false;
+  render();
+  scrollToToday(false);
+});
+
+backHomeBtn.addEventListener("click", () => {
+  trackerApp.hidden = true;
+  welcomeScreen.hidden = false;
+});
 
 initTheme();
 render();
