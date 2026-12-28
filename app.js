@@ -1,3 +1,5 @@
+import { supabaseConfig, isSupabaseConfigured } from "./supabase-config.js";
+
 const STORAGE_KEY = "week-by-week-tracker-v1";
 const THEME_KEY = "tracker-theme-v1";
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -17,6 +19,31 @@ const importFile = document.querySelector("#import-file");
 const streakToast = document.querySelector("#streak-toast");
 const streakToastTitle = document.querySelector("#streak-toast-title");
 const streakToastMessage = document.querySelector("#streak-toast-message");
+
+const authTabs = document.querySelector("#auth-tabs");
+const tabSignin = document.querySelector("#tab-signin");
+const tabSignup = document.querySelector("#tab-signup");
+const authForm = document.querySelector("#auth-form");
+const authEmail = document.querySelector("#auth-email");
+const authPassword = document.querySelector("#auth-password");
+const authStatus = document.querySelector("#auth-status");
+const authSubmit = document.querySelector("#auth-submit");
+const authSubmitLabel = document.querySelector("#auth-submit-label");
+const forgotPasswordBtn = document.querySelector("#forgot-password");
+const openOfflineBtn = document.querySelector("#open-offline");
+const signedInPanel = document.querySelector("#signed-in-panel");
+const welcomeUserEmail = document.querySelector("#welcome-user-email");
+const welcomeSignoutBtn = document.querySelector("#welcome-signout");
+const syncBadge = document.querySelector("#sync-badge");
+const accountEmailEl = document.querySelector("#account-email");
+const headerSignoutBtn = document.querySelector("#header-signout");
+
+let authMode = "signin";
+let supabaseClient = null;
+let currentUser = null;
+let realtimeChannel = null;
+let isApplyingRemoteUpdate = false;
+let isPushingToCloud = false;
 
 const STREAK_REWARDS = {
   3: "3-day streak! Nice momentum.",
@@ -85,15 +112,61 @@ function ordinal(day) {
   }
 }
 
-function saveState() {
+function setSyncBadge(stateName, label) {
+  if (!syncBadge) return;
+  syncBadge.dataset.state = stateName;
+  syncBadge.textContent = label;
+}
+
+function saveLocalOnly() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    saveNote.textContent = "Your tasks and checkmarks are saved on this device.";
-    saveNote.classList.remove("error");
   } catch (error) {
     console.error("Could not save tracker data.", error);
     saveNote.textContent = "Could not save changes. Check that your browser allows local storage.";
     saveNote.classList.add("error");
+    return false;
+  }
+  return true;
+}
+
+async function pushStateToCloud() {
+  if (!currentUser || !supabaseClient || isApplyingRemoteUpdate) return;
+  setSyncBadge("syncing", "Syncing...");
+  isPushingToCloud = true;
+  try {
+    const { error } = await supabaseClient.from("tracker_data").upsert(
+      {
+        user_id: currentUser.id,
+        tasks: state.tasks,
+        completed: state.completed,
+        updated_at: Date.now(),
+      },
+      { onConflict: "user_id" },
+    );
+    if (error) throw error;
+    setSyncBadge("synced", "Synced");
+    saveNote.textContent = `Synced to ${currentUser.email}.`;
+    saveNote.classList.remove("error");
+  } catch (error) {
+    console.error("Could not sync tracker data to cloud.", error);
+    setSyncBadge("error", "Sync error");
+    saveNote.textContent = "Saved on this device, but cloud sync failed. Check your connection.";
+    saveNote.classList.add("error");
+  } finally {
+    isPushingToCloud = false;
+  }
+}
+
+function saveState() {
+  const localOk = saveLocalOnly();
+  if (!localOk) return;
+
+  if (currentUser && supabaseClient) {
+    void pushStateToCloud();
+  } else {
+    saveNote.textContent = "Your tasks and checkmarks are saved on this device.";
+    saveNote.classList.remove("error");
   }
 }
 
@@ -477,18 +550,270 @@ async function seedFromProjectDataIfEmpty() {
   }
 }
 
-openTrackerBtn.addEventListener("click", () => {
+function showAuthStatus(message, isError = false) {
+  authStatus.textContent = message;
+  authStatus.classList.toggle("is-error", isError);
+  authStatus.hidden = false;
+}
+
+function clearAuthStatus() {
+  authStatus.textContent = "";
+  authStatus.classList.remove("is-error");
+  authStatus.hidden = true;
+}
+
+function setAuthMode(mode) {
+  authMode = mode;
+  const isSignup = mode === "signup";
+  tabSignin.classList.toggle("is-active", !isSignup);
+  tabSignup.classList.toggle("is-active", isSignup);
+  tabSignin.setAttribute("aria-selected", String(!isSignup));
+  tabSignup.setAttribute("aria-selected", String(isSignup));
+  authPassword.setAttribute("autocomplete", isSignup ? "new-password" : "current-password");
+  authSubmitLabel.textContent = isSignup ? "Create Account" : "Sign In & Open";
+  clearAuthStatus();
+}
+
+function showTrackerView() {
   welcomeScreen.hidden = true;
   trackerApp.hidden = false;
   render();
   scrollToToday(false);
-});
+}
 
-backHomeBtn.addEventListener("click", () => {
+function showWelcomeView() {
   trackerApp.hidden = true;
   welcomeScreen.hidden = false;
+}
+
+function hasMeaningfulLocalData() {
+  if (Object.keys(state.completed || {}).length > 0) return true;
+  if (state.tasks.length > 1) return true;
+  if (state.tasks.length === 1 && state.tasks[0].name !== "Water") return true;
+  return false;
+}
+
+function applyRemoteData(data) {
+  if (!data || !Array.isArray(data.tasks) || !data.completed || typeof data.completed !== "object") return;
+  isApplyingRemoteUpdate = true;
+  state.tasks = data.tasks.filter(
+    (task) => task && typeof task.id === "string" && typeof task.name === "string",
+  );
+  state.completed = data.completed;
+  saveLocalOnly();
+  render();
+  isApplyingRemoteUpdate = false;
+}
+
+function formatAuthError(error) {
+  const msg = error && error.message ? error.message : "";
+  const lower = msg.toLowerCase();
+  if (lower.includes("invalid login credentials")) {
+    return "Incorrect email or password.";
+  }
+  if (lower.includes("email not confirmed")) {
+    return "Please confirm your email from the link in your Gmail inbox first.";
+  }
+  if (lower.includes("user already registered")) {
+    return "An account with this email already exists. Switch to Sign In.";
+  }
+  if (lower.includes("password should be at least")) {
+    return "Password must be at least 6 characters.";
+  }
+  if (lower.includes("fetch") || lower.includes("network")) {
+    return "Network error. Check your internet connection.";
+  }
+  return msg || "Authentication failed.";
+}
+
+async function fetchCloudState() {
+  if (!currentUser || !supabaseClient) return;
+  const { data, error } = await supabaseClient
+    .from("tracker_data")
+    .select("tasks, completed")
+    .eq("user_id", currentUser.id)
+    .maybeSingle();
+
+  if (error) throw error;
+
+  if (data) {
+    applyRemoteData(data);
+    setSyncBadge("synced", "Synced");
+    saveNote.textContent = `Synced to ${currentUser.email}.`;
+    saveNote.classList.remove("error");
+  } else {
+    await pushStateToCloud();
+  }
+}
+
+async function handleSignedInUser(user) {
+  if (realtimeChannel && supabaseClient) {
+    await supabaseClient.removeChannel(realtimeChannel);
+    realtimeChannel = null;
+  }
+
+  currentUser = user;
+
+  if (!user) {
+    authTabs.hidden = false;
+    authForm.hidden = false;
+    signedInPanel.hidden = true;
+    accountEmailEl.hidden = true;
+    headerSignoutBtn.hidden = true;
+    setSyncBadge("local", "Device only");
+    saveNote.textContent = "Your tasks and checkmarks are saved on this device.";
+    return;
+  }
+
+  authTabs.hidden = true;
+  authForm.hidden = true;
+  signedInPanel.hidden = false;
+  welcomeUserEmail.textContent = user.email || "";
+  accountEmailEl.textContent = user.email || "";
+  accountEmailEl.hidden = false;
+  headerSignoutBtn.hidden = false;
+  setSyncBadge("syncing", "Syncing...");
+  showTrackerView();
+
+  try {
+    await fetchCloudState();
+  } catch (error) {
+    console.error("Initial cloud sync failed.", error);
+    setSyncBadge("error", "Sync error");
+  }
+
+  realtimeChannel = supabaseClient
+    .channel(`tracker-${user.id}`)
+    .on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "tracker_data",
+        filter: `user_id=eq.${user.id}`,
+      },
+      (payload) => {
+        if (payload.new && !isPushingToCloud) {
+          applyRemoteData(payload.new);
+          setSyncBadge("synced", "Synced");
+          saveNote.textContent = `Synced to ${user.email}.`;
+          saveNote.classList.remove("error");
+        }
+      },
+    )
+    .subscribe();
+}
+
+async function initSupabase() {
+  if (!isSupabaseConfigured()) {
+    setSyncBadge("local", "Device only");
+    return null;
+  }
+
+  if (supabaseClient) return supabaseClient;
+
+  const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+  supabaseClient = createClient(supabaseConfig.url, supabaseConfig.anonKey);
+
+  supabaseClient.auth.onAuthStateChange((_event, session) => {
+    void handleSignedInUser(session ? session.user : null);
+  });
+
+  const { data } = await supabaseClient.auth.getSession();
+  if (data && data.session && data.session.user) {
+    void handleSignedInUser(data.session.user);
+  }
+
+  return supabaseClient;
+}
+
+tabSignin.addEventListener("click", () => setAuthMode("signin"));
+tabSignup.addEventListener("click", () => setAuthMode("signup"));
+
+authForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  clearAuthStatus();
+
+  if (!isSupabaseConfigured()) {
+    showAuthStatus(
+      "Supabase is not configured yet. Add your URL and anon key in supabase-config.js, or click 'Use without account' below.",
+      true,
+    );
+    return;
+  }
+
+  const email = authEmail.value.trim();
+  const password = authPassword.value;
+  if (!email || !password) return;
+
+  authSubmit.disabled = true;
+  try {
+    const client = await initSupabase();
+    if (authMode === "signup") {
+      const { data, error } = await client.auth.signUp({ email, password });
+      if (error) throw error;
+      if (!data.session) {
+        showAuthStatus(`Account created! Check ${email} for a confirmation link, then sign in.`);
+        setAuthMode("signin");
+        return;
+      }
+    } else {
+      const { error } = await client.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+    }
+    authPassword.value = "";
+  } catch (error) {
+    showAuthStatus(formatAuthError(error), true);
+  } finally {
+    authSubmit.disabled = false;
+  }
+});
+
+forgotPasswordBtn.addEventListener("click", async () => {
+  clearAuthStatus();
+  if (!isSupabaseConfigured()) {
+    showAuthStatus("Configure Supabase in supabase-config.js first to reset passwords.", true);
+    return;
+  }
+  const email = authEmail.value.trim();
+  if (!email) {
+    showAuthStatus("Enter your Gmail address above, then click Forgot password.", true);
+    authEmail.focus();
+    return;
+  }
+  try {
+    const client = await initSupabase();
+    const { error } = await client.auth.resetPasswordForEmail(email);
+    if (error) throw error;
+    showAuthStatus(`Password reset email sent to ${email}. Check your inbox.`);
+  } catch (error) {
+    showAuthStatus(formatAuthError(error), true);
+  }
+});
+
+openOfflineBtn.addEventListener("click", showTrackerView);
+openTrackerBtn.addEventListener("click", showTrackerView);
+backHomeBtn.addEventListener("click", showWelcomeView);
+
+async function handleSignOut() {
+  if (!supabaseClient || !currentUser) return;
+  await supabaseClient.auth.signOut();
+  showWelcomeView();
+}
+
+welcomeSignoutBtn.addEventListener("click", handleSignOut);
+headerSignoutBtn.addEventListener("click", handleSignOut);
+
+document.addEventListener("visibilitychange", async () => {
+  if (document.visibilityState !== "visible" || !currentUser || !supabaseClient) return;
+  try {
+    await fetchCloudState();
+  } catch {
+    // Ignore transient resume refresh errors
+  }
 });
 
 initTheme();
 render();
 seedFromProjectDataIfEmpty();
+void initSupabase();

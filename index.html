@@ -4,9 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#f7f8f5" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <title>Tracker</title>
     <link rel="stylesheet" href="styles.css" />
-    <script src="app.js" defer></script>
+    <script type="module" src="app.js"></script>
   </head>
   <body>
     <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle dark mode">Dark</button>
@@ -15,11 +17,44 @@
       <div class="welcome-card">
         <span class="welcome-eyebrow">Monthly Habit &amp; Task Log</span>
         <h1 class="welcome-title">Tracker</h1>
-        <p class="welcome-subtitle">Track your days, build streaks, and keep everything saved on your device.</p>
-        <button class="open-button" id="open-tracker" type="button">
-          <span>Open</span>
-          <span class="open-arrow" aria-hidden="true">→</span>
-        </button>
+        <p class="welcome-subtitle">Sign in with your email &amp; password to sync your tasks across PC and mobile.</p>
+
+        <div class="auth-tabs" id="auth-tabs" role="tablist" aria-label="Account mode">
+          <button class="auth-tab is-active" id="tab-signin" type="button" role="tab" aria-selected="true">Sign In</button>
+          <button class="auth-tab" id="tab-signup" type="button" role="tab" aria-selected="false">Create Account</button>
+        </div>
+
+        <form class="auth-form" id="auth-form">
+          <div class="auth-field">
+            <label for="auth-email">Email (Gmail)</label>
+            <input id="auth-email" name="email" type="email" autocomplete="email" placeholder="you@gmail.com" required />
+          </div>
+          <div class="auth-field">
+            <label for="auth-password">Password</label>
+            <input id="auth-password" name="password" type="password" autocomplete="current-password" minlength="6" placeholder="At least 6 characters" required />
+          </div>
+          <p class="auth-status" id="auth-status" role="status" hidden></p>
+          <button class="open-button auth-submit" id="auth-submit" type="submit">
+            <span id="auth-submit-label">Sign In &amp; Open</span>
+            <span class="open-arrow" aria-hidden="true">→</span>
+          </button>
+        </form>
+
+        <div class="auth-secondary-actions">
+          <button class="text-link-button" id="forgot-password" type="button">Forgot password?</button>
+          <button class="text-link-button" id="open-offline" type="button">Use without account (device only)</button>
+        </div>
+
+        <div class="signed-in-panel" id="signed-in-panel" hidden>
+          <p class="signed-in-email">Signed in as <strong id="welcome-user-email"></strong></p>
+          <button class="open-button" id="open-tracker" type="button">
+            <span>Open Tracker</span>
+            <span class="open-arrow" aria-hidden="true">→</span>
+          </button>
+          <div class="auth-secondary-actions">
+            <button class="text-link-button" id="welcome-signout" type="button">Sign out</button>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -27,6 +62,11 @@
       <header class="page-header">
         <button class="back-home-button" id="back-home" type="button" aria-label="Back to start screen">← Home</button>
         <h1>Tracker</h1>
+        <div class="account-bar" id="account-bar">
+          <span class="sync-badge" id="sync-badge" data-state="local">Device only</span>
+          <span class="account-email" id="account-email" hidden></span>
+          <button class="signout-button" id="header-signout" type="button" hidden>Sign out</button>
+        </div>
       </header>
 
       <section class="tracker" aria-label="Monthly task tracker">
